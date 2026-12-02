@@ -1,0 +1,84 @@
+name: release
+
+# Complete release pipeline: build + test + artifact upload, and a GitHub
+# Release with the packaged payload when triggered by a v* tag.
+# Triggered by workflow_dispatch it builds and uploads the artifact only
+# (no release is created — there is no tag to attach it to).
+# No external registry publish (Node project — no PyPI equivalent configured).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: build, test, package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Agnostic defaults — the suite must never need real device data.
+      ANYCUBIC_ACCESS_CODE: ""
+      ANYCUBIC_PRINTER_IPS: ""
+      ANYCUBIC_CLOUD_TOKEN: ""
+      ANYCUBIC_CLOUD_REGION: "en"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (eslint)
+        run: pnpm run lint
+
+      - name: Unit tests (node --test)
+        run: pnpm run test:unit
+
+      - name: Build (vendor/server.mjs -> dist/server.mjs)
+        run: pnpm run build
+
+      - name: Smoke (119-tool MCP contract)
+        run: pnpm run smoke
+
+      - name: Stage release payload (source + prebuilt dist)
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            PKG="$GITHUB_REF_NAME"
+          else
+            PKG="anycubic-mcp-v${VERSION}-${GITHUB_SHA::7}"
+          fi
+          mkdir -p "stage/$PKG"
+          git archive --format=tar HEAD | tar -x -C "stage/$PKG"
+          mkdir -p "stage/$PKG/dist"
+          cp dist/server.mjs "stage/$PKG/dist/server.mjs"
+          (cd stage && zip -r "../$PKG.zip" "$PKG")
+          echo "PKG=$PKG" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PKG }}
+          path: ${{ env.PKG }}.zip
+          if-no-files-found: error
+
+      - name: GitHub Release (tag only)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$PKG.zip" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
