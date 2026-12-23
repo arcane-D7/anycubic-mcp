@@ -27,3 +27,13 @@ the slicer/editor lives in that repo.
   (`node_modules/<pkg>/package.json` + its `LICENSE` file). See
   `docs/licenses.md` for the current register, including the reference-only
   rows.
+
+
+## Higiene de disco
+
+- Artefactos de build não entram no git. Se aparecerem, é bug de `.gitignore`.
+- Script de limpeza deste repo: `pnpm@11.19.0 run clean   # ou: node scripts/clean.mjs --dry-run`.
+- Nunca apagar `node_modules` de outros projetos, `~/.cargo`, `~/.gradle`, o store do
+  pnpm nem `%LOCALAPPDATA%\hermes`.
+- A máquina tem limpeza automática diária (`Hermes\DiskHygiene`) e de 4 em 4 horas
+  (`Hermes\DiskHygienePostBuild`); não é preciso apagar à mão o `target`/`.next`.

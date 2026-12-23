@@ -47,3 +47,22 @@ node_modules/
 # Quality tooling caches
 .vitest/
 .knip/
+
+# Higiene de disco (Hermes, 2026-11-23)
+build/
+.next/
+.turbo/
+.expo/
+coverage/
+.cache/
+target/
+artifacts/
+.parcel-cache/
+storybook-static/
+.pytest_cache/
+__pycache__/
+*.tsbuildinfo
+*.dmp
+*.bak
+*.tar.gz
+*.zip
